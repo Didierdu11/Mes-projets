@@ -70,7 +70,7 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.
     </select>
     <label class="chk"><input type="checkbox" id="forks"> Inclure les forks</label>
     <label class="chk"><input type="checkbox" id="onlytopic"> Seulement le sujet « portfolio »</label>
-    <label class="chk"><input type="checkbox" id="showhidden"> <span id="hcount">Voir les masqués</span></label>
+    <button type="button" class="hide" id="resethidden" hidden>Tout réafficher</button>
   </div>
 
   <div id="list"><div class="msg">Aucun projet affiché pour l’instant.</div></div>
@@ -128,11 +128,12 @@ try { hidden = new Set(JSON.parse(localStorage.getItem("gh-hidden") || "[]")); }
 const saveHidden = () => { try { localStorage.setItem("gh-hidden", JSON.stringify([...hidden])); } catch (e) {} };
 
 function render() {
-  const q = $("q").value.trim().toLowerCase(), lang = $("lang").value, sort = $("sort").value, forks = $("forks").checked, showHidden = $("showhidden").checked;
+  const q = $("q").value.trim().toLowerCase(), lang = $("lang").value, sort = $("sort").value, forks = $("forks").checked;
   const n = repos.filter(r => hidden.has(r.name)).length;
-  $("hcount").textContent = n ? `Voir les masqués (${n})` : "Voir les masqués";
+  $("resethidden").hidden = !n;
+  $("resethidden").textContent = `Tout réafficher (${n})`;
   const onlyTopic = $("onlytopic").checked;
-  let out = repos.filter(r => (showHidden || !hidden.has(r.name))
+  let out = repos.filter(r => !hidden.has(r.name)
     && (!onlyTopic || (r.topics || []).includes("portfolio"))
     && (forks || !r.fork)
     && (!lang || r.language === lang)
@@ -146,7 +147,7 @@ function render() {
   out.sort(by[sort]);
   if (!out.length) return show("Aucun projet ne correspond à ces filtres.");
   $("list").innerHTML = out.map(r => `
-    <article class="repo ${hidden.has(r.name) ? "is-hidden" : ""}">
+    <article class="repo ">
       <h2><a href="${esc(appUrl(r))}" target="_blank" rel="noopener">${esc(r.name)}</a> ${r.fork ? '<span class="tag">fork</span>' : ""}</h2>
       <p>${esc(r.description) || "Pas de description."}</p>
       <div class="meta">
@@ -154,12 +155,13 @@ function render() {
         <span>★ ${r.stargazers_count}</span>
         <span>Modifié le ${fmtDate(r.pushed_at)}</span>
       </div>
-      <div class="side">Créé le ${fmtDate(r.created_at)}<br><a href="${esc(r.html_url)}" target="_blank" rel="noopener">Voir le code</a><br><button type="button" class="hide" data-name="${esc(r.name)}">${hidden.has(r.name) ? "Réafficher" : "Masquer"}</button></div>
+      <div class="side">Créé le ${fmtDate(r.created_at)}<br><a href="${esc(r.html_url)}" target="_blank" rel="noopener">Voir le code</a><br><button type="button" class="hide" data-name="${esc(r.name)}">Masquer</button></div>
     </article>`).join("");
 }
 
 $("form").addEventListener("submit", e => { e.preventDefault(); load($("user").value.trim()); });
-["q", "lang", "sort", "forks", "showhidden", "onlytopic"].forEach(id => $(id).addEventListener("input", render));
+["q", "lang", "sort", "forks", "onlytopic"].forEach(id => $(id).addEventListener("input", render));
+$("resethidden").addEventListener("click", () => { hidden.clear(); saveHidden(); render(); });
 $("list").addEventListener("click", e => {
   const b = e.target.closest(".hide");
   if (!b) return;
