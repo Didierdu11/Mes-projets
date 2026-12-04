@@ -50,7 +50,7 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.
 <body>
 <main>
   <h1>Mes projets GitHub</h1>
-  <p class="sub">Entrez un nom d’utilisateur pour afficher ses dépôts publics.</p>
+  <p class="sub">Seuls les dépôts portant le sujet « portfolio » sont affichés.</p>
 
   <form id="form">
     <input type="text" id="user" placeholder="Nom d’utilisateur GitHub" autocomplete="off" required aria-label="Nom d’utilisateur GitHub">
@@ -69,8 +69,6 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.
       <option value="created">Plus récents</option>
     </select>
     <label class="chk"><input type="checkbox" id="forks"> Inclure les forks</label>
-    <label class="chk"><input type="checkbox" id="onlytopic"> Seulement le sujet « portfolio »</label>
-    <button type="button" class="hide" id="resethidden" hidden>Tout réafficher</button>
   </div>
 
   <div id="list"><div class="msg">Aucun projet affiché pour l’instant.</div></div>
@@ -109,8 +107,7 @@ async function load(user) {
 
     const langs = [...new Set(repos.map(r => r.language).filter(Boolean))].sort();
     $("lang").innerHTML = `<option value="">Tous les langages</option>` + langs.map(l => `<option>${esc(l)}</option>`).join("");
-    $("onlytopic").checked = repos.some(r => (r.topics || []).includes("portfolio"));
-    $("tools").classList.add("on");
+        $("tools").classList.add("on");
     try { localStorage.setItem("gh-user", user); } catch (e) {}
     render();
   } catch (e) {
@@ -123,18 +120,10 @@ function appUrl(r) {
   return `https://htmlpreview.github.io/?https://github.com/${r.full_name}/blob/${r.default_branch}/index.html`;
 }
 
-let hidden = new Set();
-try { hidden = new Set(JSON.parse(localStorage.getItem("gh-hidden") || "[]")); } catch (e) {}
-const saveHidden = () => { try { localStorage.setItem("gh-hidden", JSON.stringify([...hidden])); } catch (e) {} };
 
 function render() {
   const q = $("q").value.trim().toLowerCase(), lang = $("lang").value, sort = $("sort").value, forks = $("forks").checked;
-  const n = repos.filter(r => hidden.has(r.name)).length;
-  $("resethidden").hidden = !n;
-  $("resethidden").textContent = `Tout réafficher (${n})`;
-  const onlyTopic = $("onlytopic").checked;
-  let out = repos.filter(r => !hidden.has(r.name)
-    && (!onlyTopic || (r.topics || []).includes("portfolio"))
+  let out = repos.filter(r => (r.topics || []).includes("portfolio")
     && (forks || !r.fork)
     && (!lang || r.language === lang)
     && (!q || (r.name + " " + (r.description || "")).toLowerCase().includes(q)));
@@ -145,7 +134,7 @@ function render() {
     name: (a, b) => a.name.localeCompare(b.name)
   };
   out.sort(by[sort]);
-  if (!out.length) return show("Aucun projet ne correspond à ces filtres.");
+  if (!out.length) return show(repos.some(r => (r.topics || []).includes("portfolio")) ? "Aucun projet ne correspond à ces filtres." : "Aucun dépôt n’a le sujet « portfolio ». Sur GitHub, ouvrez un dépôt, touchez la roue dentée à côté de About, puis ajoutez le sujet portfolio.");
   $("list").innerHTML = out.map(r => `
     <article class="repo ">
       <h2><a href="${esc(appUrl(r))}" target="_blank" rel="noopener">${esc(r.name)}</a> ${r.fork ? '<span class="tag">fork</span>' : ""}</h2>
@@ -155,21 +144,12 @@ function render() {
         <span>★ ${r.stargazers_count}</span>
         <span>Modifié le ${fmtDate(r.pushed_at)}</span>
       </div>
-      <div class="side">Créé le ${fmtDate(r.created_at)}<br><a href="${esc(r.html_url)}" target="_blank" rel="noopener">Voir le code</a><br><button type="button" class="hide" data-name="${esc(r.name)}">Masquer</button></div>
+      <div class="side">Créé le ${fmtDate(r.created_at)}<br><a href="${esc(r.html_url)}" target="_blank" rel="noopener">Voir le code</a></div>
     </article>`).join("");
 }
 
 $("form").addEventListener("submit", e => { e.preventDefault(); load($("user").value.trim()); });
-["q", "lang", "sort", "forks", "onlytopic"].forEach(id => $(id).addEventListener("input", render));
-$("resethidden").addEventListener("click", () => { hidden.clear(); saveHidden(); render(); });
-$("list").addEventListener("click", e => {
-  const b = e.target.closest(".hide");
-  if (!b) return;
-  const name = b.dataset.name;
-  hidden.has(name) ? hidden.delete(name) : hidden.add(name);
-  saveHidden();
-  render();
-});
+["q", "lang", "sort", "forks"].forEach(id => $(id).addEventListener("input", render));
 
 // Nom d’utilisateur par défaut : écrivez-le entre les guillemets, par exemple "monpseudo"
 const DEFAULT_USER = "didierdu11";
